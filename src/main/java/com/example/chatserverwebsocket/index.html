@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Chat App</title>
+
+    <!-- SockJS -->
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
+
+    <!-- STOMP -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+</head>
+<body>
+
+<h1>ChatApp</h1>
+
+<input type="text" id="roomIdInput" placeholder="Room Id">
+<button onclick="joinRoom()">Join Room</button>
+
+<div>
+    <input type="text" id="messageInput" placeholder="Enter your message">
+    <input type="text" id="senderInput" placeholder="Name">
+    <button onclick="sendMessage()">Send</button>
+</div>
+
+<ul id="messages"></ul>
+
+<script>
+    let stompClient = null;
+    let roomId = null;
+
+    function connect() {
+        const socket = new SockJS('http://localhost:8080/ws-chat');
+        stompClient = Stomp.over(socket);
+
+        stompClient.connect({}, function () {
+            console.log("Connected to WebSocket");
+
+            stompClient.subscribe('/topic/messages/' + roomId, function (message) {
+                const data = JSON.parse(message.body);
+
+                const messageElement = document.createElement("li");
+                messageElement.textContent = data.sender + ": " + data.content;
+
+                document.getElementById("messages").appendChild(messageElement);
+            });
+        });
+    }
+
+    function joinRoom() {
+        const roomIdInput = document.getElementById("roomIdInput").value;
+
+        if (!roomIdInput) {
+            alert("Please enter room id");
+            return;
+        }
+
+        roomId = roomIdInput;
+        connect();
+    }
+
+    function sendMessage() {
+        const sender = document.getElementById("senderInput").value;
+        const content = document.getElementById("messageInput").value;
+
+        if (!sender || !content) return;
+
+        stompClient.send(
+            "/app/messages/send",
+            {},
+            JSON.stringify({
+                sender: sender,
+                content: content,
+                roomId: roomId
+            })
+        );
+
+        document.getElementById("messageInput").value = "";
+    }
+</script>
+
+</body>
+</html>
